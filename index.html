@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>عيادة الدكتور هشام الهر - نظام إدارة العيادة والوصفة الإلكترونية</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Cairo, IBM Plex Sans Arabic, Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        arabic: ['"IBM Plex Sans Arabic"', '"Cairo"', 'sans-serif'],
+                        display: ['"Cairo"', 'sans-serif'],
+                        english: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        clinic: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'IBM Plex Sans Arabic', 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .a5-sheet {
+            width: 148mm;
+            height: 210mm;
+            background: #ffffff;
+            position: relative;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+        }
+
+        @media screen and (max-width: 560px) {
+            .rx-preview-scaler {
+                transform: scale(0.56);
+                transform-origin: top center;
+                height: 120mm;
+                margin-bottom: 10px;
+            }
+        }
+        @media screen and (min-width: 561px) and (max-width: 1023px) {
+            .rx-preview-scaler {
+                transform: scale(0.82);
+                transform-origin: top center;
+                height: 175mm;
+            }
+        }
+
+        .tooth-btn { transition: all 0.15s ease; }
+        .tooth-btn.selected {
+            background-color: #0d9488;
+            color: #ffffff;
+            border-color: #0f766e;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(13, 148, 136, 0.35);
+        }
+        .tooth-btn.treated:not(.selected) {
+            background-color: #ccfbf1;
+            border-color: #14b8a6;
+            color: #0f766e;
+        }
+
+        @page { size: A5 portrait; margin: 0mm; }
+
+        @media print {
+            html, body {
+                width: 148mm !important;
+                height: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                overflow: hidden !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            #appShell, #toastContainer, #confirmModal, #editPatientModal, .no-print {
+                display: none !important;
+            }
+            #rxModal {
+                position: static !important;
+                inset: auto !important;
+                background: transparent !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                display: block !important;
+                overflow: visible !important;
+                width: 148mm !important;
+                height: 210mm !important;
+            }
+            #rxModalInner {
+                max-width: none !important;
+                width: 148mm !important;
+                height: 210mm !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                background: transparent !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                display: block !important;
+            }
+            #rxPreviewPane {
+                padding: 0 !important;
+                margin: 0 !important;
+                background: transparent !important;
+                display: block !important;
+                width: 148mm !important;
+                height: 210mm !important;
+            }
+            .rx-preview-scaler {
+                transform: none !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #printableA5Sheet {
+                width: 148mm !important;
+                height: 210mm !important;
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                page-break-after: avoid !important;
+                page-break-inside: avoid !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 left-4 right-4 sm:right-auto sm:w-80 z-[100] pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Custom Confirmation Dialog -->
+    <div id="confirmModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                </div>
+                <h3 id="confirmTitle" class="font-display font-bold text-slate-800 text-base">تأكيد الإجراء</h3>
+            </div>
+            <p id="confirmMessage" class="text-sm text-slate-600 mb-5 leading-relaxed">هل أنت متأكد من المتابعة؟</p>
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">إلغاء</button>
+                <button type="button" id="confirmProceedBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">نعم، تأكيد</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!--          EDIT PATIENT & FINANCE (PRICE / DEBT) MODAL                  -->
+    <!-- ===================================================================== -->
+    <div id="editPatientModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+                <h3 class="font-display font-bold text-slate-800 text-base">تعديل بيانات وحساب المريض</h3>
+                <button type="button" onclick="closeEditPatientModal()" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="saveEditedPatient(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم المريض الكامل <span class="text-rose-500">*</span></label>
+                    <input type="text" id="editPatName" required class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">العمر <span class="text-rose-500">*</span></label>
+                        <input type="number" id="editPatAge" required min="1" max="120" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
+                        <input type="tel" id="editPatPhone" dir="ltr" class="w-full px-3 py-2.5 text-sm font-english bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">عنوان السكن</label>
+                    <input type="text" id="editPatAddress" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات طبية / حساسية أدوية</label>
+                    <input type="text" id="editPatNotes" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                </div>
+
+                <!-- السعر والديون -->
+                <div class="pt-3 mt-2 border-t border-slate-200 space-y-2.5">
+                    <p class="text-xs font-bold text-clinic-700">الحساب المالي والديون (د.ع)</p>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">السعر الكلي</label>
+                            <input type="number" id="editPatTotalPrice" min="0" step="1000" oninput="updateEditDebtPreview()" class="w-full px-3 py-2 text-sm font-english bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-clinic-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">المبلغ الواصل (المدفوع)</label>
+                            <input type="number" id="editPatPaidAmount" min="0" step="1000" oninput="updateEditDebtPreview()" class="w-full px-3 py-2 text-sm font-english bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-clinic-600">
+                        </div>
+                    </div>
+                    <div id="editDebtPreviewBox" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-center text-slate-700">
+                        الباقي (الدين): 0 د.ع
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 pt-3">
+                    <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-clinic-600 hover:bg-clinic-700 text-white font-display font-bold text-sm cursor-pointer">حفظ التعديلات</button>
+                    <button type="button" onclick="closeEditPatientModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm cursor-pointer">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!--                          MAIN APPLICATION SHELL                       -->
+    <!-- ===================================================================== -->
+    <div id="appShell" class="flex-1 flex flex-col max-w-7xl w-full mx-auto">
+
+        <!-- TOP NAVBAR -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+            <div class="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-clinic-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none">
+                            <path d="M32 8C25.5 8 22.8 11.2 18.5 11.2C13.2 11.2 10 15.4 10 22.2C10 30.5 14 37.5 16 46.8C17.2 52.2 19 56 22.2 56C25.4 56 26.8 50.8 28.2 44.2C29.1 40.1 30.2 38 32 38C33.8 38 34.9 40.1 35.8 44.2C37.2 50.8 38.6 56 41.8 56C45 56 46.8 52.2 48 46.8C50 37.5 54 30.5 54 22.2C54 15.4 50.8 11.2 45.5 11.2C41.2 11.2 38.5 8 32 8Z" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M18 19.5C18 16.5 20.5 15.5 23.5 15.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-display font-extrabold text-slate-800 text-base sm:text-lg leading-tight">عيادة الدكتور هشام الهر</h1>
+                            <span class="hidden md:inline-block text-[11px] font-english font-bold bg-clinic-50 text-clinic-700 border border-clinic-200 px-2 py-0.5 rounded-full">Dr. Hisham Al-Her</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">طب وجراحة الفم والأسنان • كربلاء المقدسة</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="openRxModal(null)" class="px-3.5 py-2.5 rounded-xl bg-clinic-600 hover:bg-clinic-700 active:scale-[0.98] text-white font-display font-bold text-xs sm:text-sm shadow-sm flex items-center gap-2 transition cursor-pointer">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        <span>وصفة علاج إلكترونية (Rx)</span>
+                    </button>
+
+                    <div class="relative">
+                        <button type="button" onclick="toggleBackupMenu()" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer" title="النسخ الاحتياطي والاستعادة">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                            </svg>
+                        </button>
+                        <div id="backupMenu" class="hidden absolute left-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
+                            <div class="px-3.5 py-1.5 text-[11px] font-bold text-slate-400 border-b border-slate-100">إدارة البيانات (JSON)</div>
+                            <button type="button" onclick="exportDataJSON()" class="w-full px-3.5 py-2.5 text-right text-xs font-semibold text-slate-700 hover:bg-clinic-50 hover:text-clinic-700 flex items-center gap-2 transition">
+                                <svg class="w-4 h-4 text-clinic-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                <span>تصدير نسخة احتياطية</span>
+                            </button>
+                            <label class="w-full px-3.5 py-2.5 text-right text-xs font-semibold text-slate-700 hover:bg-clinic-50 hover:text-clinic-700 flex items-center gap-2 transition cursor-pointer">
+                                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                                <span>استعادة نسخة من ملف</span>
+                                <input type="file" id="importFileInput" accept=".json" onchange="importDataJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-clinic-50/70 border-t border-clinic-100 px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-600">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-clinic-600 font-bold">العنوان:</span>
+                    <span>كربلاء المقدسة - بين الصمود والتحدي - مقابل اعدادية العباس المهنية</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span dir="ltr" class="font-english font-bold text-slate-700">📞 0770 268 1418</span>
+                    <span class="hidden sm:inline text-slate-500">🕒 8-11 ص و 5-8 م (عدا الاثنين والجمعة)</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- STATS OVERVIEW CARDS -->
+        <section class="px-4 sm:px-6 pt-5 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">إجمالي المرضى</p>
+                    <p id="statTotalPatients" class="font-display font-extrabold text-xl sm:text-2xl text-slate-800 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-clinic-50 text-clinic-600 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">الجلسات العلاجية</p>
+                    <p id="statTotalSessions" class="font-display font-extrabold text-xl sm:text-2xl text-slate-800 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">إجمالي الديون المتبقية (د.ع)</p>
+                    <p id="statTotalDebts" class="font-english font-extrabold text-lg sm:text-xl text-rose-600 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">إجمالي الإيرادات (د.ع)</p>
+                    <p id="statTotalRevenue" class="font-english font-extrabold text-lg sm:text-xl text-emerald-700 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN WORKSPACE GRID -->
+        <main class="flex-1 p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            
+            <!-- RIGHT COLUMN -->
+            <div class="lg:col-span-5 xl:col-span-4 space-y-4">
+                
+                <!-- Add New Patient Card -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                    <button type="button" onclick="toggleAddPatientForm()" class="w-full px-4 py-3.5 bg-gradient-to-l from-clinic-50 to-white border-b border-slate-100 flex items-center justify-between text-right cursor-pointer">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-xl bg-clinic-600 text-white flex items-center justify-center font-bold text-lg shadow-2xs">+</span>
+                            <div>
+                                <h2 class="font-display font-bold text-slate-800 text-sm">تسجيل مريض جديد</h2>
+                                <p class="text-[11px] text-slate-500">إضافة ملف مريض مع السعر والديون</p>
+                            </div>
+                        </div>
+                        <svg id="addPatientChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+
+                    <form id="addPatientForm" onsubmit="handleAddPatient(event)" class="p-4 space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">اسم المريض الكامل <span class="text-rose-500">*</span></label>
+                            <input type="text" id="patNameInput" required placeholder="مثال: علي حسين محمد" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600 transition">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">العمر (سنة) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="patAgeInput" required min="1" max="120" placeholder="مثال: 28" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600 transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
+                                <input type="tel" id="patPhoneInput" dir="ltr" placeholder="0770 000 0000" class="w-full px-3 py-2.5 text-sm font-english bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600 transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">عنوان السكن</label>
+                            <input type="text" id="patAddressInput" placeholder="مثال: كربلاء - حي الحسين" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600 transition">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">السعر الكلي (د.ع)</label>
+                                <input type="number" id="patTotalPriceInput" min="0" step="1000" placeholder="0" class="w-full px-3 py-2.5 text-sm font-english bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-clinic-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">الواصل (د.ع)</label>
+                                <input type="number" id="patPaidAmountInput" min="0" step="1000" placeholder="0" class="w-full px-3 py-2.5 text-sm font-english bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-clinic-600">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات طبية / حساسية أدوية</label>
+                            <input type="text" id="patNotesInput" placeholder="مثال: حساسية من البنسلين / ضغط الدم" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600 transition">
+                        </div>
+
+                        <button type="submit" id="submitPatientBtn" class="w-full py-3 px-4 rounded-xl bg-clinic-600 hover:bg-clinic-700 active:scale-[0.99] text-white font-display font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+                            <span>حفظ وإضافة المريض</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Patients List Card -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden flex flex-col">
+                    <div class="p-4 border-b border-slate-100 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="font-display font-bold text-slate-800 text-sm">سجل المرضى المراجعين</h2>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="filterDebtBtn" onclick="toggleDebtFilter()" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer">الديون فقط</button>
+                                <span id="patientsBadgeCount" class="text-xs font-bold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">0</span>
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <input type="text" id="searchPatientsInput" oninput="renderPatientsList()" placeholder="ابحث بالاسم أو رقم الهاتف..." class="w-full pr-9 pl-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600 transition">
+                            <svg class="w-4 h-4 text-slate-400 absolute right-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        </div>
+                    </div>
+
+                    <div id="patientsListContainer" class="divide-y divide-slate-100 max-h-[460px] overflow-y-auto"></div>
+                </div>
+
+            </div>
+
+            <!-- LEFT COLUMN -->
+            <div class="lg:col-span-7 xl:col-span-8">
+                
+                <!-- Empty State -->
+                <div id="noPatientSelectedView" class="bg-white rounded-2xl border border-slate-200/80 p-8 sm:p-12 text-center shadow-2xs">
+                    <div class="w-16 h-16 rounded-2xl bg-clinic-50 text-clinic-600 flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-9 h-9" viewBox="0 0 64 64" fill="none">
+                            <path d="M32 8C25.5 8 22.8 11.2 18.5 11.2C13.2 11.2 10 15.4 10 22.2C10 30.5 14 37.5 16 46.8C17.2 52.2 19 56 22.2 56C25.4 56 26.8 50.8 28.2 44.2C29.1 40.1 30.2 38 32 38C33.8 38 34.9 40.1 35.8 44.2C37.2 50.8 38.6 56 41.8 56C45 56 46.8 52.2 48 46.8C50 37.5 54 30.5 54 22.2C54 15.4 50.8 11.2 45.5 11.2C41.2 11.2 38.5 8 32 8Z" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <h3 class="font-display font-bold text-slate-800 text-lg">اختر مريضاً لعرض ملفه العلاجي</h3>
+                    <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
+                        يمكنك اختيار أي مريض من القائمة لتعديل اسمه وحساب الديون، إضافة جلسات علاجية على مخطط الأسنان التفاعلي، أو طباعة <strong>وصفة علاج إلكترونية (Rx)</strong> باسمه مباشرة.
+                    </p>
+                    <div class="mt-6">
+                        <button type="button" onclick="openRxModal(null)" class="px-5 py-2.5 rounded-xl bg-clinic-50 hover:bg-clinic-100 text-clinic-700 font-bold text-sm border border-clinic-200 transition cursor-pointer">
+                            فتح وصفة علاج سريعة (بدون ملف)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Active Patient Profile & Sessions View -->
+                <div id="activePatientView" class="hidden space-y-5">
+                    
+                    <!-- Patient Profile Header Card -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-4">
+                        <div class="flex flex-wrap items-start justify-between gap-4">
+                            <div class="flex items-start gap-3.5">
+                                <div id="activePatAvatar" class="w-12 h-12 rounded-2xl bg-clinic-600 text-white font-display font-extrabold text-lg flex items-center justify-center shrink-0">
+                                    م
+                                </div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h2 id="activePatName" class="font-display font-extrabold text-slate-800 text-lg sm:text-xl">اسم المريض</h2>
+                                        <span id="activePatAgeBadge" class="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg">25 سنة</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-1.5">
+                                        <span id="activePatPhone" dir="ltr" class="font-english font-semibold text-slate-700">📞 0770 000 0000</span>
+                                        <span id="activePatAddress">📍 كربلاء المقدسة</span>
+                                    </div>
+                                    <div id="activePatNotesBox" class="hidden mt-2 inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg text-xs font-medium">
+                                        <span>⚠️ ملاحظات طبية:</span>
+                                        <span id="activePatNotes"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Patient Actions: Edit, Print Rx, Delete -->
+                            <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+                                <button type="button" onclick="openEditPatientModal()" class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer">
+                                    <span>✏️ تعديل / حساب</span>
+                                </button>
+                                <button type="button" onclick="openRxForCurrentPatient()" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-clinic-600 hover:bg-clinic-700 active:scale-[0.98] text-white font-display font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                                    <span>وصفة إلكترونية</span>
+                                </button>
+                                <button type="button" onclick="confirmDeleteCurrentPatient()" class="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer" title="حذف ملف المريض">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Finance Summary Strip (Price / Paid / Debt) -->
+                        <div class="pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
+                            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+                                <span class="block text-[11px] text-slate-500">السعر الكلي</span>
+                                <strong id="activePatTotalPrice" class="font-english text-sm text-slate-800">0 د.ع</strong>
+                            </div>
+                            <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200/70">
+                                <span class="block text-[11px] text-emerald-700">الواصل</span>
+                                <strong id="activePatPaidAmount" class="font-english text-sm text-emerald-800">0 د.ع</strong>
+                            </div>
+                            <div id="activePatDebtCard" class="bg-rose-50 rounded-xl p-2.5 border border-rose-200/70">
+                                <span class="block text-[11px] text-rose-700">الباقي (دين)</span>
+                                <strong id="activePatDebtAmount" class="font-english text-sm text-rose-800">0 د.ع</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Dental Chart + Add Session Card -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div>
+                                <h3 class="font-display font-bold text-slate-800 text-base">مخطط الأسنان التفاعلي وإضافة جلسة</h3>
+                                <p class="text-xs text-slate-500">اضغط على رقم السن في المخطط لتحديده ثم سجل الإجراء العلاجي</p>
+                            </div>
+                            <span id="selectedToothDisplay" class="text-xs font-bold bg-clinic-50 text-clinic-700 border border-clinic-200 px-3 py-1 rounded-full">
+                                السن المحدد: عام / فحص شامل
+                            </span>
+                        </div>
+
+                        <div class="bg-slate-50 p-3 sm:p-4 rounded-2xl border border-slate-200/70 space-y-3 overflow-x-auto">
+                            <div>
+                                <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-1.5 px-1">
+                                    <span>الفك العلوي يمين (Upper Right)</span>
+                                    <span>الفك العلوي يسار (Upper Left)</span>
+                                </div>
+                                <div class="grid grid-cols-16 gap-1 min-w-[540px]" style="grid-template-columns: repeat(16, minmax(0, 1fr));" id="upperJawChart"></div>
+                            </div>
+                            <div class="border-t border-dashed border-slate-300 my-1"></div>
+                            <div>
+                                <div class="grid grid-cols-16 gap-1 min-w-[540px]" style="grid-template-columns: repeat(16, minmax(0, 1fr));" id="lowerJawChart"></div>
+                                <div class="flex justify-between text-[10px] font-bold text-slate-400 mt-1.5 px-1">
+                                    <span>الفك السفلي يمين (Lower Right)</span>
+                                    <span>الفك السفلي يسار (Lower Left)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form onsubmit="handleAddSession(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
+                            <div class="sm:col-span-3">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم السن</label>
+                                <input type="text" id="sessionToothInput" value="عام" placeholder="مثال: 16 أو عام" class="w-full px-3 py-2.5 text-sm font-english font-bold text-center bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                            </div>
+                            <div class="sm:col-span-5">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">الإجراء العلاجي / المادة <span class="text-rose-500">*</span></label>
+                                <input type="text" id="sessionProcedureInput" list="dentalProceduresList" required placeholder="اختر أو اكتب الإجراء..." class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                                <datalist id="dentalProceduresList">
+                                    <option value="فحص وتشخيص شامل">
+                                    <option value="حشوة ضوئية تجميلية (Composite)">
+                                    <option value="حشوة جذر (Endodontic Treatment)">
+                                    <option value="قلع سن بسيط (Simple Extraction)">
+                                    <option value="قلع جراحي لسن العقل">
+                                    <option value="تنظيف وتلميع الأسنان وإزالة التكلسات (Scaling)">
+                                    <option value="تغليف زيركون (Zirconia Crown)">
+                                    <option value="تبييض الأسنان بالليزر">
+                                    <option value="زراعة سن (Dental Implant)">
+                                </datalist>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">التكلفة (د.ع)</label>
+                                <input type="number" id="sessionCostInput" min="0" step="1000" placeholder="25000" class="w-full px-3 py-2.5 text-sm font-english bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                            </div>
+                            <div class="sm:col-span-2 flex items-end">
+                                <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-clinic-600 hover:bg-clinic-700 text-white font-display font-bold text-sm shadow-2xs transition cursor-pointer">
+                                    + إضافة
+                                </button>
+                            </div>
+                            <div class="sm:col-span-12">
+                                <input type="text" id="sessionNotesInput" placeholder="ملاحظات الجلسة أو المادة المستخدمة (اختياري)..." class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinic-500/30 focus:border-clinic-600">
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Patient Sessions History Card -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-display font-bold text-slate-800 text-base">سجل الجلسات السابقة</h3>
+                            <span id="patientTotalSpent" class="text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full">مجموع الجلسات: 0 د.ع</span>
+                        </div>
+                        <div id="patientSessionsList" class="space-y-2.5"></div>
+                    </div>
+
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ELECTRONIC PRESCRIPTION (Rx) MODAL & A5 SHEET -->
+    <div id="rxModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs overflow-y-auto p-2 sm:p-4 lg:p-6">
+        <div id="rxModalInner" class="max-w-6xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col lg:flex-row">
+            <div class="no-print w-full lg:w-[430px] bg-slate-50 border-b lg:border-b-0 lg:border-l border-slate-200 flex flex-col">
+                <div class="p-4 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-clinic-600 text-white font-english font-extrabold text-base flex items-center justify-center">Rx</span>
+                        <div>
+                            <h2 class="font-display font-bold text-slate-800 text-base">الوصفة العلاجية الإلكترونية</h2>
+                            <p class="text-[11px] text-slate-500">مقاس الطباعة القياسي A5 (148 × 210 مم)</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeRxModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div class="p-4 space-y-4 overflow-y-auto max-h-[65vh] lg:max-h-[calc(100vh-170px)]">
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+                        <label class="block text-xs font-bold text-clinic-700">1. بيانات المريض في الوصفة</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="col-span-2">
+                                <label class="block text-[11px] text-slate-500 mb-0.5">اسم المريض</label>
+                                <input type="text" id="rxPatientNameInput" oninput="syncRxPreview()" placeholder="اكتب اسم المريض..." class="w-full px-2.5 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-clinic-600">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-500 mb-0.5">العمر</label>
+                                <input type="text" id="rxPatientAgeInput" oninput="syncRxPreview()" placeholder="25" class="w-full px-2.5 py-2 text-xs font-semibold text-center bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-clinic-600">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-0.5">التاريخ</label>
+                            <input type="text" id="rxDateInput" dir="ltr" oninput="syncRxPreview()" class="w-full px-2.5 py-2 text-xs font-english font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-clinic-600">
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+                        <label class="block text-xs font-bold text-clinic-700">2. إضافة أدوية سريعة (طب الأسنان)</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="quickAddDrug('Augmentin 625mg Tab.', 'حبة واحدة كل 8 ساعات بعد الأكل (لمدة 5 أيام)')" class="px-2.5 py-1.5 rounded-lg bg-clinic-50 hover:bg-clinic-100 text-clinic-800 border border-clinic-200 text-[11px] font-english font-semibold transition cursor-pointer">+ Augmentin 625</button>
+                            <button type="button" onclick="quickAddDrug('Amoxicillin 500mg Cap.', 'كبسولة واحدة كل 8 ساعات بعد الأكل')" class="px-2.5 py-1.5 rounded-lg bg-clinic-50 hover:bg-clinic-100 text-clinic-800 border border-clinic-200 text-[11px] font-english font-semibold transition cursor-pointer">+ Amoxicillin 500</button>
+                            <button type="button" onclick="quickAddDrug('Flagyl (Metronidazole) 500mg Tab.', 'حبة واحدة كل 8 ساعات بعد الأكل')" class="px-2.5 py-1.5 rounded-lg bg-clinic-50 hover:bg-clinic-100 text-clinic-800 border border-clinic-200 text-[11px] font-english font-semibold transition cursor-pointer">+ Flagyl 500</button>
+                            <button type="button" onclick="quickAddDrug('Brufen (Ibuprofen) 400mg Tab.', 'حبة واحدة كل 8 ساعات بعد الأكل عند الألم')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-english font-semibold transition cursor-pointer">+ Brufen 400</button>
+                            <button type="button" onclick="quickAddDrug('Ponstan Forte 500mg Tab.', 'حبة واحدة كل 8 ساعات بعد الطعام')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-english font-semibold transition cursor-pointer">+ Ponstan 500</button>
+                            <button type="button" onclick="quickAddDrug('Panadol Extra Tab.', 'حبتان عند الحاجة (بحد أقصى 4 مرات يومياً)')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-english font-semibold transition cursor-pointer">+ Panadol Extra</button>
+                            <button type="button" onclick="quickAddDrug('Chlorhexidine 0.12% Mouthwash', 'مضمضة لمدة 30 ثانية مرتين يومياً بعد التفريش')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-english font-semibold transition cursor-pointer">+ Mouthwash</button>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 space-y-2">
+                            <input type="text" id="customDrugName" dir="ltr" placeholder="اسم الدواء والتركيز (مثال: Dalacin C 300mg Cap.)" class="w-full px-2.5 py-2 text-xs font-english bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-clinic-600">
+                            <div class="flex gap-2">
+                                <input type="text" id="customDrugDose" placeholder="الجرعة والاستخدام (مثال: كبسولة كل 8 ساعات)" class="flex-1 px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-clinic-600">
+                                <button type="button" onclick="addCustomDrug()" class="px-3.5 py-2 rounded-lg bg-clinic-600 hover:bg-clinic-700 text-white font-bold text-xs shrink-0 cursor-pointer">إضافة</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">3. الأدوية المضافة للوصفة</label>
+                            <button type="button" onclick="clearRxDrugs()" class="text-[11px] text-rose-600 hover:underline cursor-pointer">مسح الكل</button>
+                        </div>
+                        <div id="rxDrugsEditorList" class="space-y-1.5"></div>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-white border-t border-slate-200 mt-auto space-y-2">
+                    <button type="button" onclick="triggerRxPrint()" class="w-full py-3 px-4 rounded-xl bg-clinic-600 hover:bg-clinic-700 active:scale-[0.98] text-white font-display font-bold text-sm shadow-md flex items-center justify-center gap-2 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                        <span>طباعة الوصفة / حفظ PDF (مقاس A5)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="rxPreviewPane" class="flex-1 bg-slate-200/80 p-4 sm:p-6 flex flex-col items-center justify-center overflow-x-hidden">
+                <div class="no-print mb-3 text-xs font-semibold text-slate-600 bg-white/90 px-3.5 py-1 rounded-full shadow-2xs">
+                    معاينة الوصفة المعتمدة — مقاس A5 (14.8 × 21 سم)
+                </div>
+
+                <div class="rx-preview-scaler">
+                    <div id="printableA5Sheet" class="a5-sheet">
+                        <div class="w-full h-[3.5mm] flex shrink-0">
+                            <div class="w-[66%] h-full bg-[#0d9488]"></div>
+                            <div class="w-[34%] h-full bg-[#2dd4bf]"></div>
+                        </div>
+
+                        <header class="px-[6mm] pt-[4.5mm] pb-[3.5mm] border-b-[1.5px] border-[#0d9488] flex items-center justify-between gap-2 shrink-0">
+                            <div class="text-center flex-1">
+                                <span class="block text-[11pt] font-bold text-[#0d9488] leading-tight mb-0.5">الدكتور</span>
+                                <h2 class="font-display font-extrabold text-[14pt] text-[#0f766e] leading-tight">هشام الهر</h2>
+                                <p class="text-[9pt] font-semibold text-slate-600 mt-1">طب وجراحة الفم والأسنان</p>
+                            </div>
+                            <div class="w-[13.5mm] h-[13.5mm] rounded-[10px] bg-[#f0fdfa] border border-[#99f6e4] flex items-center justify-center shrink-0">
+                                <svg width="34" height="34" viewBox="0 0 64 64" fill="none">
+                                    <path d="M32 8C25.5 8 22.8 11.2 18.5 11.2C13.2 11.2 10 15.4 10 22.2C10 30.5 14 37.5 16 46.8C17.2 52.2 19 56 22.2 56C25.4 56 26.8 50.8 28.2 44.2C29.1 40.1 30.2 38 32 38C33.8 38 34.9 40.1 35.8 44.2C37.2 50.8 38.6 56 41.8 56C45 56 46.8 52.2 48 46.8C50 37.5 54 30.5 54 22.2C54 15.4 50.8 11.2 45.5 11.2C41.2 11.2 38.5 8 32 8Z" stroke="#0d9488" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>
+                                    <path d="M18 19.5C18 16.5 20.5 15.5 23.5 15.5" stroke="#0d9488" stroke-width="2.6" stroke-linecap="round"></path>
+                                    <path d="M46 16V20M44 18H48" stroke="#0d9488" stroke-width="2.2" stroke-linecap="round"></path>
+                                </svg>
+                            </div>
+                            <div class="text-center flex-1 font-english" dir="ltr">
+                                <span class="block text-[10pt] font-bold text-[#0d9488] leading-tight mb-0.5">Dr.</span>
+                                <h2 class="font-extrabold text-[12pt] text-[#0f766e] leading-tight">Hisham Al-Her</h2>
+                                <p class="text-[8.5pt] font-semibold text-slate-600 mt-1">Dental &amp; Oral Surgery</p>
+                            </div>
+                        </header>
+
+                        <div class="px-[6mm] pt-[3.5mm] shrink-0">
+                            <div class="bg-[#f0fdfa] border border-[#99f6e4] rounded-[7px] px-[3.5mm] py-[2.8mm] flex flex-col gap-[2.5mm] text-[9.5pt]">
+                                <div class="flex items-baseline justify-between gap-[3mm]">
+                                    <div class="flex items-baseline gap-[1.5mm] flex-1">
+                                        <span class="font-bold text-slate-800 whitespace-nowrap">اسم المريض:</span>
+                                        <span id="sheetPatName" class="flex-1 border-b border-dotted border-slate-400 min-h-[4.5mm] px-[2mm] text-slate-900 font-bold"></span>
+                                        <span class="font-english text-[8.5pt] text-slate-500 whitespace-nowrap" dir="ltr">Name</span>
+                                    </div>
+                                    <div class="flex items-baseline gap-[1.5mm] w-[34mm]">
+                                        <span class="font-bold text-slate-800 whitespace-nowrap">العمر:</span>
+                                        <span id="sheetPatAge" class="flex-1 border-b border-dotted border-slate-400 min-h-[4.5mm] px-[1mm] text-center text-slate-900 font-bold"></span>
+                                        <span class="font-english text-[8.5pt] text-slate-500 whitespace-nowrap" dir="ltr">Age</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-baseline justify-between gap-[3mm]">
+                                    <div class="flex items-baseline gap-[1.5mm] flex-1">
+                                        <span class="font-bold text-slate-800 whitespace-nowrap">التاريخ:</span>
+                                        <span id="sheetPatDate" dir="ltr" class="flex-1 border-b border-dotted border-slate-400 min-h-[4.5mm] px-[2mm] text-center font-english text-slate-900 font-semibold"></span>
+                                        <span class="font-english text-[8.5pt] text-slate-500 whitespace-nowrap" dir="ltr">Date</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 px-[6mm] pt-[3mm] pb-[2mm] flex flex-col relative">
+                            <div class="flex items-center mb-[1.5mm]" dir="ltr">
+                                <span class="font-english font-extrabold text-[22pt] text-[#0d9488] leading-none tracking-tighter">R<span class="text-[16pt]">x</span></span>
+                                <span class="font-english text-[8.5pt] font-bold text-slate-400 uppercase tracking-[1.5px] ml-[6px]">PRESCRIPTION</span>
+                                <div class="flex-1 h-[1px] bg-slate-200 ml-[10px]"></div>
+                            </div>
+                            <div class="flex-1 relative p-[2mm]">
+                                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.06] pointer-events-none">
+                                    <svg width="210" height="210" viewBox="0 0 64 64" fill="none">
+                                        <path d="M32 8C25.5 8 22.8 11.2 18.5 11.2C13.2 11.2 10 15.4 10 22.2C10 30.5 14 37.5 16 46.8C17.2 52.2 19 56 22.2 56C25.4 56 26.8 50.8 28.2 44.2C29.1 40.1 30.2 38 32 38C33.8 38 34.9 40.1 35.8 44.2C37.2 50.8 38.6 56 41.8 56C45 56 46.8 52.2 48 46.8C50 37.5 54 30.5 54 22.2C54 15.4 50.8 11.2 45.5 11.2C41.2 11.2 38.5 8 32 8Z" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+                                        <path d="M18 19.5C18 16.5 20.5 15.5 23.5 15.5" stroke="#0d9488" stroke-width="2" stroke-linecap="round"></path>
+                                    </svg>
+                                </div>
+                                <div id="sheetDrugsContainer" class="relative z-10 space-y-3 pt-1"></div>
+                            </div>
+                            <div class="flex justify-between items-end pt-[2mm]">
+                                <span class="text-[8.5pt] text-slate-400">يرجى إحضار الوصفة عند المراجعة</span>
+                                <div class="w-[48mm] text-center">
+                                    <div class="h-[10mm] border-b border-dashed border-slate-300 mb-[1.5mm]"></div>
+                                    <p class="text-[8.5pt] font-bold text-slate-700 leading-tight">توقيع وختم الطبيب</p>
+                                    <span class="block font-english text-[7.5pt] text-slate-500 leading-tight" dir="ltr">Doctor's Signature &amp; Stamp</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <footer class="px-[6mm] py-[3mm] bg-[#f0fdfa] border-t-[1.5px] border-[#0d9488] flex flex-col gap-[1.5mm] text-[8.5pt] text-slate-800 shrink-0">
+                            <div class="flex items-center justify-between gap-[2mm]">
+                                <div class="flex items-center gap-[1.5mm] font-semibold">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2.2" class="shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    </svg>
+                                    <span>كربلاء المقدسة - بين الصمود والتحدي - مقابل اعدادية العباس المهنية</span>
+                                </div>
+                                <div class="flex items-center gap-[1.5mm] font-english font-bold text-slate-900 shrink-0" dir="ltr">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2.2" class="shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                                    </svg>
+                                    <span>0770 268 1418</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-[2mm] pt-[1.5mm] border-t border-[#ccfbf1] text-[8.3pt] text-slate-600">
+                                <div class="flex items-center gap-[1.5mm] font-medium">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2.2" class="shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    <span>أوقات الدوام: 8 صباحاً - 11 صباحاً و 5 عصراً - 8 ليلاً (عدا الاثنين والجمعة)</span>
+                                </div>
+                                <span class="font-english text-[7.5pt] text-slate-400 shrink-0" dir="ltr">A5 Medical Rx</span>
+                            </div>
+                        </footer>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // نفس مفتاح التخزين الأصلي لضمان عدم ضياع أي بيانات قديمة
+        const STORAGE_KEY = 'dr_hisham_alher_clinic_v1';
+
+        let state = {
+            patients: [],
+            selectedPatientId: null,
+            selectedTooth: 'عام',
+            rxDrugs: [],
+            showDebtOnly: false
+        };
+
+        const upperRightTeeth = [18, 17, 16, 15, 14, 13, 12, 11];
+        const upperLeftTeeth  = [21, 22, 23, 24, 25, 26, 27, 28];
+        const lowerRightTeeth = [48, 47, 46, 45, 44, 43, 42, 41];
+        const lowerLeftTeeth  = [31, 32, 33, 34, 35, 36, 37, 38];
+
+        function getTodayFormatted() {
+            const d = new Date();
+            return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-slate-800' : 'bg-clinic-700');
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transform transition-all duration-300 translate-y-4 opacity-0`;
+            toast.innerHTML = `<span>${message}</span><span class="text-white/80 text-xs">✓</span>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        let confirmCallback = null;
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+        document.getElementById('confirmProceedBtn').addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') confirmCallback();
+            closeConfirmModal();
+        });
+
+        // دالة حساب السعر والواصل والدين لكل مريض (متوافقة مع البيانات القديمة)
+        function getPatientFinance(p) {
+            const sessionsSum = Array.isArray(p.sessions)
+                ? p.sessions.reduce((sum, s) => sum + (Number(s.cost) || 0), 0)
+                : 0;
+            const totalPrice = p.totalPrice !== undefined ? Number(p.totalPrice) || 0 : sessionsSum;
+            const paidAmount = p.paidAmount !== undefined ? Number(p.paidAmount) || 0 : 0;
+            const debt = Math.max(0, totalPrice - paidAmount);
+            return { totalPrice, paidAmount, debt, sessionsSum };
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.patients)) {
+                        state.patients = parsed.patients;
+                    }
+                }
+            } catch (err) {
+                console.error('Error loading clinic data:', err);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    patients: state.patients,
+                    updatedAt: new Date().toISOString()
+                }));
+            } catch (err) {
+                showToast('تعذر حفظ البيانات محلياً، تحقق من مساحة التخزين', 'error');
+            }
+        }
+
+        function toggleAddPatientForm() {
+            document.getElementById('addPatientForm').classList.toggle('hidden');
+            document.getElementById('addPatientChevron').classList.toggle('rotate-180');
+        }
+
+        function handleAddPatient(event) {
+            event.preventDefault();
+            const name = document.getElementById('patNameInput').value.trim();
+            const age = document.getElementById('patAgeInput').value.trim();
+            if (!name || !age) {
+                showToast('يرجى إدخال اسم المريض والعمر', 'error');
+                return;
+            }
+
+            const newPatient = {
+                id: 'pat_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                name: name,
+                age: age,
+                phone: document.getElementById('patPhoneInput').value.trim() || 'غير مسجل',
+                address: document.getElementById('patAddressInput').value.trim() || 'كربلاء المقدسة',
+                notes: document.getElementById('patNotesInput').value.trim(),
+                totalPrice: Number(document.getElementById('patTotalPriceInput').value) || 0,
+                paidAmount: Number(document.getElementById('patPaidAmountInput').value) || 0,
+                createdAt: getTodayFormatted(),
+                sessions: []
+            };
+
+            state.patients.unshift(newPatient);
+            state.selectedPatientId = newPatient.id;
+            saveState();
+
+            document.getElementById('addPatientForm').reset();
+            renderAll();
+            showToast(`تم تسجيل المريض "${newPatient.name}" بنجاح`);
+        }
+
+        function openEditPatientModal() {
+            const patient = state.patients.find(p => p.id === state.selectedPatientId);
+            if (!patient) return;
+
+            const fin = getPatientFinance(patient);
+            document.getElementById('editPatName').value = patient.name || '';
+            document.getElementById('editPatAge').value = patient.age || '';
+            document.getElementById('editPatPhone').value = patient.phone === 'غير مسجل' ? '' : (patient.phone || '');
+            document.getElementById('editPatAddress').value = patient.address || '';
+            document.getElementById('editPatNotes').value = patient.notes || '';
+            document.getElementById('editPatTotalPrice').value = fin.totalPrice;
+            document.getElementById('editPatPaidAmount').value = fin.paidAmount;
+            updateEditDebtPreview();
+
+            const modal = document.getElementById('editPatientModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditPatientModal() {
+            const modal = document.getElementById('editPatientModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateEditDebtPreview() {
+            const total = Number(document.getElementById('editPatTotalPrice').value) || 0;
+            const paid = Number(document.getElementById('editPatPaidAmount').value) || 0;
+            const debt = Math.max(0, total - paid);
+            const box = document.getElementById('editDebtPreviewBox');
+            if (debt > 0) {
+                box.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-center text-rose-700';
+                box.textContent = `الباقي (دين على المريض): ${debt.toLocaleString()} د.ع`;
+            } else {
+                box.className = 'p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-center text-emerald-700';
+                box.textContent = 'الحساب خالص (لا يوجد دين)';
+            }
+        }
+
+        function saveEditedPatient(event) {
+            event.preventDefault();
+            const idx = state.patients.findIndex(p => p.id === state.selectedPatientId);
+            if (idx === -1) return;
+
+            state.patients[idx] = {
+                ...state.patients[idx],
+                name: document.getElementById('editPatName').value.trim(),
+                age: document.getElementById('editPatAge').value.trim(),
+                phone: document.getElementById('editPatPhone').value.trim() || 'غير مسجل',
+                address: document.getElementById('editPatAddress').value.trim() || 'كربلاء المقدسة',
+                notes: document.getElementById('editPatNotes').value.trim(),
+                totalPrice: Number(document.getElementById('editPatTotalPrice').value) || 0,
+                paidAmount: Number(document.getElementById('editPatPaidAmount').value) || 0
+            };
+
+            saveState();
+            closeEditPatientModal();
+            renderAll();
+            showToast('تم تحديث بيانات وحساب المريض بنجاح');
+        }
+
+        function selectPatient(patientId) {
+            state.selectedPatientId = patientId;
+            state.selectedTooth = 'عام';
+            document.getElementById('sessionToothInput').value = 'عام';
+            document.getElementById('selectedToothDisplay').textContent = 'السن المحدد: عام / فحص شامل';
+            renderAll();
+            if (window.innerWidth < 1024) {
+                const view = document.getElementById('activePatientView');
+                if (view) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function confirmDeleteCurrentPatient() {
+            const patient = state.patients.find(p => p.id === state.selectedPatientId);
+            if (!patient) return;
+            openConfirmModal(
+                'حذف ملف المريض',
+                `هل أنت متأكد من حذف ملف المريض "${patient.name}" وجميع جلساته العلاجية؟`,
+                () => {
+                    state.patients = state.patients.filter(p => p.id !== patient.id);
+                    state.selectedPatientId = null;
+                    saveState();
+                    renderAll();
+                    showToast('تم حذف ملف المريض', 'info');
+                }
+            );
+        }
+
+        function renderDentalChart() {
+            const patient = state.patients.find(p => p.id === state.selectedPatientId);
+            const treatedTeeth = new Set();
+            if (patient && Array.isArray(patient.sessions)) {
+                patient.sessions.forEach(s => {
+                    if (s.tooth && s.tooth !== 'عام') treatedTeeth.add(String(s.tooth));
+                });
+            }
+            const buildJawHTML = (rightArr, leftArr) => [...rightArr, ...leftArr].map((num, idx) => {
+                const isSelected = String(state.selectedTooth) === String(num);
+                const isTreated = treatedTeeth.has(String(num));
+                const midlineClass = idx === 7 ? 'ml-1.5' : '';
+                return `
+                    <button type="button" onclick="selectTooth('${num}')"
+                        class="tooth-btn ${midlineClass} ${isSelected ? 'selected' : ''} ${isTreated ? 'treated' : ''} py-2 px-0.5 rounded-lg border border-slate-200 bg-white hover:border-clinic-500 text-[11px] font-english font-bold text-slate-700 flex flex-col items-center justify-center cursor-pointer">
+                        <span>${num}</span>
+                        <span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isTreated ? 'bg-clinic-500' : 'bg-transparent'}"></span>
+                    </button>`;
+            }).join('');
+
+            document.getElementById('upperJawChart').innerHTML = buildJawHTML(upperRightTeeth, upperLeftTeeth);
+            document.getElementById('lowerJawChart').innerHTML = buildJawHTML(lowerRightTeeth, lowerLeftTeeth);
+        }
+
+        function selectTooth(toothNum) {
+            if (String(state.selectedTooth) === String(toothNum)) {
+                state.selectedTooth = 'عام';
+                document.getElementById('sessionToothInput').value = 'عام';
+                document.getElementById('selectedToothDisplay').textContent = 'السن المحدد: عام / فحص شامل';
+            } else {
+                state.selectedTooth = String(toothNum);
+                document.getElementById('sessionToothInput').value = String(toothNum);
+                document.getElementById('selectedToothDisplay').textContent = `السن المحدد: رقم #${toothNum}`;
+            }
+            renderDentalChart();
+        }
+
+        function handleAddSession(event) {
+            event.preventDefault();
+            const patient = state.patients.find(p => p.id === state.selectedPatientId);
+            if (!patient) return;
+
+            const procedure = document.getElementById('sessionProcedureInput').value.trim();
+            if (!procedure) {
+                showToast('يرجى إدخال الإجراء العلاجي', 'error');
+                return;
+            }
+
+            patient.sessions.unshift({
+                id: 'ses_' + Date.now(),
+                tooth: document.getElementById('sessionToothInput').value.trim() || 'عام',
+                procedure: procedure,
+                cost: parseFloat(document.getElementById('sessionCostInput').value) || 0,
+                notes: document.getElementById('sessionNotesInput').value.trim(),
+                date: getTodayFormatted()
+            });
+
+            saveState();
+            document.getElementById('sessionProcedureInput').value = '';
+            document.getElementById('sessionCostInput').value = '';
+            document.getElementById('sessionNotesInput').value = '';
+            renderAll();
+            showToast('تمت إضافة الجلسة العلاجية بنجاح');
+        }
+
+        function deleteSession(sessionId) {
+            const patient = state.patients.find(p => p.id === state.selectedPatientId);
+            if (!patient) return;
+            patient.sessions = patient.sessions.filter(s => s.id !== sessionId);
+            saveState();
+            renderAll();
+            showToast('تم حذف الجلسة', 'info');
+        }
+
+        function toggleDebtFilter() {
+            state.showDebtOnly = !state.showDebtOnly;
+            const btn = document.getElementById('filterDebtBtn');
+            btn.className = state.showDebtOnly
+                ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-600 text-white border border-rose-600 cursor-pointer'
+                : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer';
+            renderPatientsList();
+        }
+
+        function renderPatientsList() {
+            const query = document.getElementById('searchPatientsInput').value.trim().toLowerCase();
+            const container = document.getElementById('patientsListContainer');
+            document.getElementById('patientsBadgeCount').textContent = state.patients.length;
+
+            const filtered = state.patients.filter(p => {
+                const matchText = p.name.toLowerCase().includes(query) || (p.phone && p.phone.toLowerCase().includes(query));
+                const fin = getPatientFinance(p);
+                const matchDebt = !state.showDebtOnly || fin.debt > 0;
+                return matchText && matchDebt;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">لا توجد نتائج مطابقة.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(p => {
+                const isSelected = p.id === state.selectedPatientId;
+                const sessionsCount = p.sessions ? p.sessions.length : 0;
+                const fin = getPatientFinance(p);
+                const debtBadge = fin.debt > 0
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">دين: ${fin.debt.toLocaleString()}</span>`
+                    : '';
+                return `
+                    <div onclick="selectPatient('${p.id}')" class="p-3.5 flex items-center justify-between gap-2 cursor-pointer transition ${isSelected ? 'bg-clinic-50/90 border-r-4 border-clinic-600' : 'hover:bg-slate-50'}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${isSelected ? 'bg-clinic-600 text-white' : 'bg-slate-100 text-slate-700'} font-display font-bold text-sm flex items-center justify-center shrink-0">
+                                ${p.name.charAt(0)}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-display font-bold text-sm text-slate-800 truncate">${p.name}</p>
+                                <div class="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                                    <span>${p.age} سنة</span>
+                                    <span>•</span>
+                                    <span dir="ltr" class="font-english">${p.phone}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-lg ${sessionsCount > 0 ? 'bg-clinic-100 text-clinic-800' : 'bg-slate-100 text-slate-500'}">
+                                ${sessionsCount} جلسة
+                            </span>
+                            ${debtBadge}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderActivePatientView() {
+            const patient = state.patients.find(p => p.id === state.selectedPatientId);
+            const emptyView = document.getElementById('noPatientSelectedView');
+            const activeView = document.getElementById('activePatientView');
+
+            if (!patient) {
+                emptyView.classList.remove('hidden');
+                activeView.classList.add('hidden');
+                return;
+            }
+
+            emptyView.classList.add('hidden');
+            activeView.classList.remove('hidden');
+
+            document.getElementById('activePatAvatar').textContent = patient.name.charAt(0);
+            document.getElementById('activePatName').textContent = patient.name;
+            document.getElementById('activePatAgeBadge').textContent = `${patient.age} سنة`;
+            document.getElementById('activePatPhone').textContent = `📞 ${patient.phone}`;
+            document.getElementById('activePatAddress').textContent = `📍 ${patient.address}`;
+
+            const notesBox = document.getElementById('activePatNotesBox');
+            if (patient.notes) {
+                notesBox.classList.remove('hidden');
+                document.getElementById('activePatNotes').textContent = patient.notes;
+            } else {
+                notesBox.classList.add('hidden');
+            }
+
+            // عرض السعر والواصل والدين
+            const fin = getPatientFinance(patient);
+            document.getElementById('activePatTotalPrice').textContent = `${fin.totalPrice.toLocaleString()} د.ع`;
+            document.getElementById('activePatPaidAmount').textContent = `${fin.paidAmount.toLocaleString()} د.ع`;
+            document.getElementById('activePatDebtAmount').textContent = `${fin.debt.toLocaleString()} د.ع`;
+
+            const debtCard = document.getElementById('activePatDebtCard');
+            debtCard.className = fin.debt > 0
+                ? 'bg-rose-50 rounded-xl p-2.5 border border-rose-200/70'
+                : 'bg-sky-50 rounded-xl p-2.5 border border-sky-200/70';
+
+            renderDentalChart();
+
+            const sessionsList = document.getElementById('patientSessionsList');
+            document.getElementById('patientTotalSpent').textContent = `مجموع الجلسات: ${fin.sessionsSum.toLocaleString()} د.ع`;
+
+            if (!patient.sessions || patient.sessions.length === 0) {
+                sessionsList.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">لم يتم تسجيل أي جلسات علاجية لهذا المريض بعد.</div>`;
+                return;
+            }
+
+            sessionsList.innerHTML = patient.sessions.map(s => `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <span class="px-2.5 py-1.5 rounded-lg bg-clinic-600 text-white font-english font-extrabold text-xs shrink-0">${s.tooth === 'عام' ? 'عام' : '#' + s.tooth}</span>
+                        <div>
+                            <p class="font-bold text-sm text-slate-800">${s.procedure}</p>
+                            ${s.notes ? `<p class="text-xs text-slate-500 mt-0.5">${s.notes}</p>` : ''}
+                            <p class="text-[11px] font-english text-slate-400 mt-1">${s.date}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 mr-auto">
+                        <span class="font-english font-bold text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">${(Number(s.cost) || 0).toLocaleString()} د.ع</span>
+                        <button type="button" onclick="deleteSession('${s.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 transition cursor-pointer" title="حذف الجلسة">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>`).join('');
+        }
+
+        function updateStats() {
+            let totalSessions = 0;
+            let totalRevenue = 0;
+            let totalDebts = 0;
+
+            state.patients.forEach(p => {
+                if (Array.isArray(p.sessions)) totalSessions += p.sessions.length;
+                const fin = getPatientFinance(p);
+                totalRevenue += fin.paidAmount > 0 ? fin.paidAmount : fin.sessionsSum;
+                totalDebts += fin.debt;
+            });
+
+            document.getElementById('statTotalPatients').textContent = state.patients.length;
+            document.getElementById('statTotalSessions').textContent = totalSessions;
+            document.getElementById('statTotalDebts').textContent = totalDebts.toLocaleString();
+            document.getElementById('statTotalRevenue').textContent = totalRevenue.toLocaleString();
+        }
+
+        function renderAll() {
+            updateStats();
+            renderPatientsList();
+            renderActivePatientView();
+        }
+
+        // Electronic Prescription Logic
+        function openRxModal(patientObj) {
+            document.getElementById('rxModal').classList.remove('hidden');
+            document.getElementById('rxDateInput').value = getTodayFormatted();
+            document.getElementById('rxPatientNameInput').value = patientObj ? (patientObj.name || '') : '';
+            document.getElementById('rxPatientAgeInput').value = patientObj ? (patientObj.age || '') : '';
+            syncRxPreview();
+            renderRxDrugs();
+        }
+        function openRxForCurrentPatient() {
+            openRxModal(state.patients.find(p => p.id === state.selectedPatientId) || null);
+        }
+        function closeRxModal() { document.getElementById('rxModal').classList.add('hidden'); }
+        function syncRxPreview() {
+            document.getElementById('sheetPatName').textContent = document.getElementById('rxPatientNameInput').value;
+            document.getElementById('sheetPatAge').textContent = document.getElementById('rxPatientAgeInput').value;
+            document.getElementById('sheetPatDate').textContent = document.getElementById('rxDateInput').value;
+        }
+        function quickAddDrug(name, dose) {
+            state.rxDrugs.push({ id: 'rx_' + Date.now() + '_' + Math.random().toString(36).substring(2, 5), name, dose });
+            renderRxDrugs();
+        }
+        function addCustomDrug() {
+            const name = document.getElementById('customDrugName').value.trim();
+            if (!name) { showToast('يرجى كتابة اسم الدواء أولاً', 'error'); return; }
+            state.rxDrugs.push({ id: 'rx_' + Date.now(), name, dose: document.getElementById('customDrugDose').value.trim() });
+            document.getElementById('customDrugName').value = '';
+            document.getElementById('customDrugDose').value = '';
+            renderRxDrugs();
+        }
+        function removeRxDrug(drugId) {
+            state.rxDrugs = state.rxDrugs.filter(d => d.id !== drugId);
+            renderRxDrugs();
+        }
+        function clearRxDrugs() { state.rxDrugs = []; renderRxDrugs(); }
+        function renderRxDrugs() {
+            const editorList = document.getElementById('rxDrugsEditorList');
+            const sheetContainer = document.getElementById('sheetDrugsContainer');
+            if (state.rxDrugs.length === 0) {
+                editorList.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">الوصفة فارغة حالياً</p>`;
+                sheetContainer.innerHTML = '';
+                return;
+            }
+            editorList.innerHTML = state.rxDrugs.map((d, idx) => `
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p dir="ltr" class="font-english font-bold text-xs text-slate-800 text-left truncate">${idx + 1}. ${d.name}</p>
+                        ${d.dose ? `<p class="text-[11px] text-slate-600 truncate">${d.dose}</p>` : ''}
+                    </div>
+                    <button type="button" onclick="removeRxDrug('${d.id}')" class="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer shrink-0">✕</button>
+                </div>`).join('');
+            sheetContainer.innerHTML = state.rxDrugs.map((d, idx) => `
+                <div class="border-b border-slate-100 pb-1.5">
+                    <div dir="ltr" class="font-english font-bold text-[10.5pt] text-slate-900 flex items-baseline gap-2">
+                        <span class="text-[#0d9488] font-extrabold">${idx + 1}.</span>
+                        <span>${d.name}</span>
+                    </div>
+                    ${d.dose ? `<div class="text-[9pt] text-slate-600 pr-5 mt-0.5 font-medium">↳ ${d.dose}</div>` : ''}
+                </div>`).join('');
+        }
+        function triggerRxPrint() { syncRxPreview(); window.print(); }
+
+        // Backup & Restore
+        function toggleBackupMenu() { document.getElementById('backupMenu').classList.toggle('hidden'); }
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('backupMenu');
+            if (menu && !menu.classList.contains('hidden') && !e.target.closest('#backupMenu') && !e.target.closest('button[onclick="toggleBackupMenu()"]')) {
+                menu.classList.add('hidden');
+            }
+        });
+        function exportDataJSON() {
+            document.getElementById('backupMenu').classList.add('hidden');
+            const dataStr = JSON.stringify({ clinic: 'Dr. Hisham Al-Her Dental Clinic', exportedAt: new Date().toISOString(), patients: state.patients }, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Dr_Hisham_Clinic_Backup_${getTodayFormatted().replace(/\//g, '-')}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('تم تحميل النسخة الاحتياطية بنجاح');
+        }
+        function importDataJSON(event) {
+            document.getElementById('backupMenu').classList.add('hidden');
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && Array.isArray(parsed.patients)) {
+                        state.patients = parsed.patients;
+                        state.selectedPatientId = null;
+                        saveState(); renderAll();
+                        showToast(`تمت استعادة ${parsed.patients.length} ملف مريض بنجاح`);
+                    } else {
+                        showToast('صيغة الملف غير صالحة', 'error');
+                    }
+                } catch (err) {
+                    showToast('خطأ في قراءة ملف النسخة الاحتياطية', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => { loadState(); renderAll(); });
+    </script>
+</body>
+</html>
